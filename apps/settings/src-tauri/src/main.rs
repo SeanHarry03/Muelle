@@ -9,6 +9,7 @@
 
 mod desktop_date;
 mod diagnostics;
+mod hd_mascots;
 mod mascot_gallery;
 mod mascot_maker;
 mod mascot_reference;
@@ -563,6 +564,9 @@ fn main() {
             mascot_gallery::published_mascot,
             mascot_gallery::open_mascot_gallery,
             mascot_gallery::linked_mascot,
+            hd_mascots::list_hd_mascots,
+            hd_mascots::import_hd_mascot,
+            hd_mascots::remove_hd_mascot,
             check_update,
             install_update,
             open_release_notes,

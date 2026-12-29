@@ -80,7 +80,7 @@ pub fn character(character: MascotCharacter) -> usize {
         MascotCharacter::Capybara => 3,
         MascotCharacter::Mochi => 4,
         // The girl's notes suit anyone.
-        MascotCharacter::Girl | MascotCharacter::Custom => 5,
+        MascotCharacter::Girl | MascotCharacter::Custom | MascotCharacter::Pack => 5,
         MascotCharacter::Santa => 6,
     }
 }

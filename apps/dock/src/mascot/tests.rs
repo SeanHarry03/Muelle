@@ -168,7 +168,7 @@ fn compositor_accepts_every_act_and_the_independent_pointer_reaction() -> Result
         ] {
             let script = Script::new(act, 800.0, 44.0);
             let (_root, reaction, heart) =
-                choreograph(&gfx, character, &script, (44.0, 30.0), 28.0, 2.0)?;
+                choreograph(&gfx, character, &script, (44.0, 30.0), 28.0, 2.0, None)?;
             react(&gfx, &reaction, &heart, 2.0, 28.0)?;
         }
     }

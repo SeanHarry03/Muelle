@@ -1,0 +1,315 @@
+/* HD PNG mascot pack picker, seamlessly matching Muelle's VisualChoices cards. */
+
+.hd-mascots {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.hd-mascots-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+
+.hd-mascots-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.hd-mascots-hint {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--text-dim);
+}
+
+.hd-mascots-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.hd-mascot-card {
+  position: relative;
+  min-width: 0;
+}
+
+.hd-mascot-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 8px 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--card);
+  text-align: center;
+  cursor: default;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.hd-mascot-choice:hover {
+  background: var(--hover);
+}
+
+.hd-mascot-choice[aria-checked="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--card));
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.hd-mascot-choice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.hd-mascot-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 112px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: radial-gradient(
+    circle at 50% 35%,
+    #f2efff 0%,
+    #dcd4ff 55%,
+    #c5b6ff 100%
+  );
+  direction: ltr;
+  pointer-events: none;
+}
+
+.hd-mascot-badge {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  z-index: 2;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(20, 22, 32, 0.56);
+  backdrop-filter: blur(4px);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+}
+
+.hd-mascot-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 7px;
+  width: 44px;
+  height: 6px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: rgba(34, 24, 52, 0.2);
+  filter: blur(2px);
+}
+
+.hd-mascot-actor {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: end center;
+  width: 88%;
+  height: 98px;
+  margin-bottom: 6px;
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+
+.hd-mascot-actor[data-animated="true"] {
+  animation: hd-mascot-breathe 3.4s ease-in-out infinite;
+}
+
+.hd-mascot-choice:hover .hd-mascot-actor[data-animated="true"],
+.hd-mascot-choice[aria-checked="true"] .hd-mascot-actor[data-animated="true"] {
+  animation: hd-mascot-lively 2.6s ease-in-out infinite;
+}
+
+.hd-mascot-sprite {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hd-mascot-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  image-rendering: auto;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.16));
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.hd-mascot-frame[data-active="true"] {
+  opacity: 1;
+}
+
+.hd-mascot-label {
+  width: 100%;
+  padding: 0 2px;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.hd-mascot-check {
+  position: absolute;
+  top: -6px;
+  inset-inline-end: -6px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 1px 3px #0006;
+  color: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hd-mascot-choice[aria-checked="true"] .hd-mascot-check {
+  opacity: 1;
+}
+
+.hd-mascot-remove {
+  position: absolute;
+  top: 13px;
+  inset-inline-end: 13px;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(24, 24, 28, 0.72);
+  color: #fff;
+  opacity: 0;
+  cursor: pointer;
+  transition:
+    opacity 0.14s ease,
+    background 0.14s ease,
+    transform 0.14s ease;
+}
+
+.hd-mascot-card:hover .hd-mascot-remove,
+.hd-mascot-card:focus-within .hd-mascot-remove {
+  opacity: 1;
+}
+
+.hd-mascot-remove:hover {
+  background: #ff453a;
+  transform: scale(1.06);
+}
+
+.hd-mascot-remove:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.hd-mascot-import {
+  border-style: dashed;
+  background: transparent;
+}
+
+.hd-mascot-import:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--hover);
+}
+
+.hd-mascot-import:disabled {
+  opacity: 0.6;
+}
+
+.hd-mascot-import-stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 112px;
+  border: 1px dashed var(--line);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--hover) 65%, transparent);
+  color: var(--text-dim);
+  transition: color 0.16s ease, border-color 0.16s ease;
+}
+
+.hd-mascot-import:hover:not(:disabled) .hd-mascot-import-stage {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.hd-mascots-error {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #ff453a;
+}
+
+@keyframes hd-mascot-breathe {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+  50% {
+    transform: translate3d(0, -1.5px, 0) scale(0.992, 1.012);
+  }
+}
+
+@keyframes hd-mascot-lively {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1, 1);
+  }
+  25% {
+    transform: translate3d(0, -3px, 0) rotate(-1.2deg) scale(0.99, 1.02);
+  }
+  50% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1.018, 0.985);
+  }
+  75% {
+    transform: translate3d(0, -2.5px, 0) rotate(1.2deg) scale(0.99, 1.018);
+  }
+}
+
+@media (max-width: 560px) {
+  .hd-mascots-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hd-mascot-choice,
+  .hd-mascot-remove,
+  .hd-mascot-import-stage {
+    transition: none;
+  }
+
+  .hd-mascot-actor[data-animated="true"],
+  .hd-mascot-choice:hover .hd-mascot-actor[data-animated="true"],
+  .hd-mascot-choice[aria-checked="true"] .hd-mascot-actor[data-animated="true"] {
+    animation: none;
+  }
+}

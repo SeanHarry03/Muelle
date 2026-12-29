@@ -2,7 +2,7 @@
 use super::{
     Character, Gfx,
     art::{Face, cells, shrink, workout_image},
-    custom, sprite,
+    custom, hd, sprite_for,
 };
 use anyhow::Result;
 use muelle_config::MascotDesign;
@@ -136,6 +136,29 @@ impl Rig {
                 Some(landmarks) => landmarks,
                 None => return Self::new(Character::Santa, size, room),
             },
+            Character::Pack => {
+                if !hd::is_active(character) {
+                    return Self::new(Character::Santa, size, room);
+                }
+                match hd::workout_landmarks() {
+                    Some(landmarks) => landmarks,
+                    None => {
+                        return Self {
+                            size,
+                            center: size.0 / 2.0,
+                            shoulders: [
+                                Vector2::new(size.0 * 0.27, size.1 * 0.72),
+                                Vector2::new(size.0 * 0.73, size.1 * 0.72),
+                            ],
+                            grips: [size.0 * 0.33, size.0 * 0.67],
+                            low: size.1,
+                            high: size.1,
+                            bar_size: (0.0, 0.0),
+                            thickness: (size.1 * 0.032).max(1.5),
+                        };
+                    }
+                }
+            }
             Character::Santa => (
                 12.0,
                 [(6.0, 23.0), (18.0, 23.0)],
@@ -250,6 +273,10 @@ pub(crate) fn hand_color(character: Character) -> Color {
             Some([r, g, b]) => (r, g, b),
             None => return hand_color(Character::Santa),
         },
+        Character::Pack => match hd::hand_color() {
+            Some([r, g, b]) => (r, g, b),
+            None => return hand_color(Character::Santa),
+        },
     };
     Color {
         A: 255,
@@ -259,13 +286,17 @@ pub(crate) fn hand_color(character: Character) -> Color {
     }
 }
 
+struct Equipment {
+    arms: [ShapeVisual; 4],
+    hands: [ShapeVisual; 2],
+    bar: SpriteVisual,
+}
+
 pub struct Workout {
     pub root: ContainerVisual,
     body: ContainerVisual,
     faces: [SpriteVisual; 3],
-    arms: [ShapeVisual; 4],
-    hands: [ShapeVisual; 2],
-    bar: SpriteVisual,
+    equipment: Option<Equipment>,
     pub rig: Rig,
 }
 
@@ -284,76 +315,89 @@ impl Workout {
         root.SetOpacity(0.0)?;
         let body = c.CreateContainerVisual()?;
         root.Children()?.InsertAtTop(&body)?;
+        let hd_active = hd::is_active(character);
+        let target = (
+            size.0.round().max(1.0) as u32,
+            size.1.round().max(1.0) as u32,
+        );
         let faces = [Face::Neutral, Face::Sleep, Face::Happy].map(|face| {
-            let image = workout_image(character, face, cell);
-            let image = if (image.width, image.height) == (size.0 as u32, size.1 as u32) {
-                image
+            let image = if hd_active {
+                hd::workout_image(face, target)
+                    .unwrap_or_else(|| workout_image(character, face, cell))
             } else {
-                shrink(
-                    &workout_image(character, face, 8),
-                    size.0 as u32,
-                    size.1 as u32,
-                )
+                let image = workout_image(character, face, cell);
+                if (image.width, image.height) == (size.0 as u32, size.1 as u32) {
+                    image
+                } else {
+                    shrink(
+                        &workout_image(character, face, 8),
+                        size.0 as u32,
+                        size.1 as u32,
+                    )
+                }
             };
-            let visual = sprite(gfx, &image)?;
+            let visual = sprite_for(gfx, character, &image)?;
             body.Children()?.InsertAtTop(&visual)?;
             Ok::<_, anyhow::Error>(visual)
         });
         let [a, b, d] = faces;
         let faces = [a?, b?, d?];
-        let color = hand_color(character);
-        let thickness = rig.thickness;
-        let capsule = |width: f32, height: f32, jointed: bool| -> Result<ShapeVisual> {
-            let visual = c.CreateShapeVisual()?;
-            let geometry = c.CreateRoundedRectangleGeometry()?;
-            geometry.SetSize(Vector2::new(
-                width,
-                height + if jointed { width } else { 0.0 },
-            ))?;
-            if jointed {
-                // Round caps meet at the shoulder, elbow and palm landmarks.
-                geometry.SetOffset(Vector2::new(0.0, -width / 2.0))?;
-            }
-            geometry.SetCornerRadius(Vector2::new(width / 2.0, width / 2.0))?;
-            let shape = c.CreateSpriteShapeWithGeometry(&geometry)?;
-            shape.SetFillBrush(&c.CreateColorBrushWithColor(color)?)?;
-            let outline = Color {
-                A: 220,
-                R: 63,
-                G: 38,
-                B: 35,
+        let equipment = if hd_active && hd::has_sprite_workout() {
+            None
+        } else {
+            let color = hand_color(character);
+            let thickness = rig.thickness;
+            let capsule = |width: f32, height: f32, jointed: bool| -> Result<ShapeVisual> {
+                let visual = c.CreateShapeVisual()?;
+                let geometry = c.CreateRoundedRectangleGeometry()?;
+                geometry.SetSize(Vector2::new(
+                    width,
+                    height + if jointed { width } else { 0.0 },
+                ))?;
+                if jointed {
+                    // Round caps meet at the shoulder, elbow and palm landmarks.
+                    geometry.SetOffset(Vector2::new(0.0, -width / 2.0))?;
+                }
+                geometry.SetCornerRadius(Vector2::new(width / 2.0, width / 2.0))?;
+                let shape = c.CreateSpriteShapeWithGeometry(&geometry)?;
+                shape.SetFillBrush(&c.CreateColorBrushWithColor(color)?)?;
+                let outline = Color {
+                    A: 220,
+                    R: 63,
+                    G: 38,
+                    B: 35,
+                };
+                shape.SetStrokeBrush(&c.CreateColorBrushWithColor(outline)?)?;
+                shape.SetStrokeThickness((thickness * 0.20).max(0.6))?;
+                visual.Shapes()?.Append(&shape)?;
+                visual.SetSize(Vector2::new(width, height))?;
+                visual.SetAnchorPoint(Vector2::new(0.5, 0.0))?;
+                visual.SetCenterPoint(Vector3::new(width / 2.0, 0.0, 0.0))?;
+                root.Children()?.InsertAtTop(&visual)?;
+                Ok(visual)
             };
-            shape.SetStrokeBrush(&c.CreateColorBrushWithColor(outline)?)?;
-            shape.SetStrokeThickness((thickness * 0.20).max(0.6))?;
-            visual.Shapes()?.Append(&shape)?;
-            visual.SetSize(Vector2::new(width, height))?;
-            visual.SetAnchorPoint(Vector2::new(0.5, 0.0))?;
-            visual.SetCenterPoint(Vector3::new(width / 2.0, 0.0, 0.0))?;
-            root.Children()?.InsertAtTop(&visual)?;
-            Ok(visual)
+            let arms = [
+                capsule(thickness, 10.0, true)?,
+                capsule(thickness, 10.0, true)?,
+                capsule(thickness, 10.0, true)?,
+                capsule(thickness, 10.0, true)?,
+            ];
+            let bar_size = rig.bar_size;
+            let bar = c.CreateSpriteVisual()?;
+            bar.SetBrush(&gfx.barbell_brush(bar_size.0 as u32, bar_size.1 as u32)?)?;
+            bar.SetSize(Vector2::new(bar_size.0, bar_size.1))?;
+            root.Children()?.InsertAtTop(&bar)?;
+            let hands = [
+                capsule(thickness * 1.35, thickness * 1.20, false)?,
+                capsule(thickness * 1.35, thickness * 1.20, false)?,
+            ];
+            Some(Equipment { arms, hands, bar })
         };
-        let arms = [
-            capsule(thickness, 10.0, true)?,
-            capsule(thickness, 10.0, true)?,
-            capsule(thickness, 10.0, true)?,
-            capsule(thickness, 10.0, true)?,
-        ];
-        let bar_size = rig.bar_size;
-        let bar = c.CreateSpriteVisual()?;
-        bar.SetBrush(&gfx.barbell_brush(bar_size.0 as u32, bar_size.1 as u32)?)?;
-        bar.SetSize(Vector2::new(bar_size.0, bar_size.1))?;
-        root.Children()?.InsertAtTop(&bar)?;
-        let hands = [
-            capsule(thickness * 1.35, thickness * 1.20, false)?,
-            capsule(thickness * 1.35, thickness * 1.20, false)?,
-        ];
         Ok(Self {
             root,
             body,
             faces,
-            arms,
-            hands,
-            bar,
+            equipment,
             rig,
         })
     }
@@ -399,21 +443,23 @@ impl Workout {
                 if p.face == index { 1.0 } else { 0.0 }
             })?;
         }
-        for (i, visual) in self.arms.iter().enumerate() {
-            scalar(&visual.cast()?, "Opacity", &|_, p| p.alpha)?;
-            vector(&visual.cast()?, "Offset", &|p| self.rig.limb(p, i).0)?;
-            scalar(&visual.cast()?, "RotationAngleInDegrees", &|_, p| {
-                self.rig.limb(p, i).1
-            })?;
-            vector(&visual.cast()?, "Scale", &|p| {
-                Vector3::new(1.0, self.rig.limb(p, i).2, 1.0)
-            })?;
-        }
-        vector(&self.bar.cast()?, "Offset", &|p| self.rig.bar(p))?;
-        scalar(&self.bar.cast()?, "Opacity", &|_, p| p.alpha)?;
-        for (i, hand) in self.hands.iter().enumerate() {
-            scalar(&hand.cast()?, "Opacity", &|_, p| p.alpha)?;
-            vector(&hand.cast()?, "Offset", &|p| self.rig.hand(p, i))?;
+        if let Some(equipment) = &self.equipment {
+            for (i, visual) in equipment.arms.iter().enumerate() {
+                scalar(&visual.cast()?, "Opacity", &|_, p| p.alpha)?;
+                vector(&visual.cast()?, "Offset", &|p| self.rig.limb(p, i).0)?;
+                scalar(&visual.cast()?, "RotationAngleInDegrees", &|_, p| {
+                    self.rig.limb(p, i).1
+                })?;
+                vector(&visual.cast()?, "Scale", &|p| {
+                    Vector3::new(1.0, self.rig.limb(p, i).2, 1.0)
+                })?;
+            }
+            vector(&equipment.bar.cast()?, "Offset", &|p| self.rig.bar(p))?;
+            scalar(&equipment.bar.cast()?, "Opacity", &|_, p| p.alpha)?;
+            for (i, hand) in equipment.hands.iter().enumerate() {
+                scalar(&hand.cast()?, "Opacity", &|_, p| p.alpha)?;
+                vector(&hand.cast()?, "Offset", &|p| self.rig.hand(p, i))?;
+            }
         }
         self.root.SetOpacity(1.0)?;
         Ok(())
@@ -423,15 +469,18 @@ impl Workout {
         if self.root.Opacity()? == 0.0 {
             return Ok(());
         }
-        let mut visuals: Vec<Visual> = vec![self.root.cast()?, self.body.cast()?, self.bar.cast()?];
+        let mut visuals: Vec<Visual> = vec![self.root.cast()?, self.body.cast()?];
         for face in &self.faces {
             visuals.push(face.cast()?);
         }
-        for arm in &self.arms {
-            visuals.push(arm.cast()?);
-        }
-        for hand in &self.hands {
-            visuals.push(hand.cast()?);
+        if let Some(equipment) = &self.equipment {
+            visuals.push(equipment.bar.cast()?);
+            for arm in &equipment.arms {
+                visuals.push(arm.cast()?);
+            }
+            for hand in &equipment.hands {
+                visuals.push(hand.cast()?);
+            }
         }
         for visual in visuals {
             for property in ["Offset", "Scale", "Opacity", "RotationAngleInDegrees"] {

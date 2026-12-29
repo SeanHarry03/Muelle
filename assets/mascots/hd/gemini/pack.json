@@ -1,0 +1,31 @@
+{
+  "id": "gemini",
+  "name": "Gemini",
+  "names": {
+    "en": "Gemini-chan",
+    "zh": "Gemini娘 哈基米",
+    "zh-TW": "Gemini娘 哈基米",
+    "ja": "Geminiちゃん"
+  },
+  "dockHeight": 92,
+  "barHeightRatio": 0.9,
+  "handColor": "#ffe4d2",
+  "backdrop": "radial-gradient(circle at 50% 35%, #f2efff 0%, #dcd4ff 55%, #c5b6ff 100%)",
+  "poses": {
+    "neutral": "neutral.png",
+    "neutralStep": "neutral_step.png",
+    "happy": "happy.png",
+    "happyStep": "happy_step.png",
+    "love": "love.png",
+    "sad": "sad.png",
+    "sleep": "sleep.png"
+  },
+  "groove": {
+    "mode": "none",
+    "face": "happy",
+    "sways": false
+  },
+  "workout": {
+    "mode": "sprites"
+  }
+}

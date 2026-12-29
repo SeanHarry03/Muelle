@@ -364,18 +364,45 @@ impl Art<'_> {
         Ok(())
     }
 
+    fn mascot_portrait(
+        &self,
+        layer: &ContainerVisual,
+        character: MascotCharacter,
+        center_x: f32,
+        bottom_y: f32,
+    ) -> Result<()> {
+        if mascot::is_hd(character)
+            && let Some((cols, rows)) = mascot::portrait_cells(character)
+        {
+            let target = (
+                (cols * self.cell).round().max(1.0) as u32,
+                (rows * self.cell).round().max(1.0) as u32,
+            );
+            if let Some(image) = mascot::portrait_hd(character, target) {
+                return self.thumbnail(
+                    layer,
+                    &image,
+                    ((center_x - cols / 2.0).round(), bottom_y - rows),
+                    (cols, rows),
+                );
+            }
+        }
+        let portrait = mascot::portrait(character);
+        self.picture(
+            layer,
+            &portrait,
+            (center_x - portrait.width as f32 / 2.0).round(),
+            bottom_y - portrait.height as f32,
+        )?;
+        Ok(())
+    }
+
     fn front(&self, card: Card, character: MascotCharacter) -> Result<ContainerVisual> {
         let layer = self.layer(CARD, 0.0, 0.0)?;
         self.picture(&layer, paper!("card-front"), 0.0, 0.0)?;
         let border = (CARD.0 - SCENE.0 as f32) / 2.0;
         self.picture(&layer, &card.scene.image()?, border, border)?;
-        let traveller = mascot::portrait(character);
-        self.picture(
-            &layer,
-            &traveller,
-            ((CARD.0 - traveller.width as f32) / 2.0).round(),
-            CARD.1 - 6.0 - traveller.height as f32,
-        )?;
+        self.mascot_portrait(&layer, character, CARD.0 / 2.0, CARD.1 - 6.0)?;
         Ok(layer)
     }
 
@@ -383,13 +410,7 @@ impl Art<'_> {
         let layer = self.layer(CARD, 0.0, 0.0)?;
         self.picture(&layer, paper!("card-back"), 0.0, 0.0)?;
         // Standing on the grass of the stamp.
-        let face = mascot::portrait(character);
-        self.picture(
-            &layer,
-            &face,
-            (97.0 - face.width as f32 / 2.0).round(),
-            41.0 - face.height as f32,
-        )?;
+        self.mascot_portrait(&layer, character, 97.0, 41.0)?;
         let (title, message) = card.text();
         self.text(
             &layer,

@@ -127,6 +127,8 @@ pub enum MascotCharacter {
     Girl,
     /// The user's own (`Config::mascot_design`); Santa while there is none.
     Custom,
+    /// An HD PNG sprite pack (`Config::mascot_pack`); Santa while none is loaded.
+    Pack,
     /// Santa. Also what an unknown value from a newer version reads
     /// as (serde needs the fallback variant last).
     #[default]

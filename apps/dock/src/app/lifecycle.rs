@@ -280,6 +280,7 @@ pub fn run() -> Result<()> {
         let config = load_config();
         strings::set_language(config.language);
         crate::mascot::custom::set(config.mascot_design.as_ref());
+        crate::mascot::hd::set(config.mascot_pack.as_deref());
         crate::appearance::set(config.appearance);
         crate::appearance::set_menu_bar(config.menu_bar_appearance);
         let roster = roster_from(&config);

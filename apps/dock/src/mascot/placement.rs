@@ -22,13 +22,17 @@ impl Geometry {
         // In the menu bar every character stands as tall, about three
         // quarters of the bar, whatever its grid's rows (the crab and the
         // mochi have 15, the girl 26): a fraction of a cell each.
-        let sprite = match place {
-            Place::Bar { top, bottom, .. } => {
-                let tall = ((bottom - top) as f32 * 0.76).round().max(8.0);
-                let wide = (tall * columns as f32 / rows as f32).round();
-                Some((wide as u32, tall as u32))
+        let sprite = if super::hd::is_active(character) {
+            super::hd::geometry_size(place, scale)
+        } else {
+            match place {
+                Place::Bar { top, bottom, .. } => {
+                    let tall = ((bottom - top) as f32 * 0.76).round().max(8.0);
+                    let wide = (tall * columns as f32 / rows as f32).round();
+                    Some((wide as u32, tall as u32))
+                }
+                _ => None,
             }
-            _ => None,
         };
         let cell = sprite.map_or(cell_px as f32, |(_, tall)| tall as f32 / rows as f32);
         let crab = sprite.map_or(

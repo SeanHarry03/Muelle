@@ -70,6 +70,7 @@ export interface MadeMascot {
 }
 export type MascotCharacter =
   "custom" | "crab" | "cat" | "fox" | "capybara" | "mochi" | "girl" | "santa";
+export type ConfigMascotCharacter = MascotCharacter | "pack";
 export type DockPosition = "left" | "bottom" | "right";
 export type DockApps = "all" | "display";
 export type DockDensity = "compact" | "normal" | "spacious";
@@ -377,8 +378,9 @@ export interface Config {
   desktopDate?: DesktopDate;
   desktopDatePlace?: DesktopDatePlace;
   mascot: boolean;
-  mascotCharacter?: MascotCharacter;
+  mascotCharacter?: ConfigMascotCharacter;
   mascotDesign?: MascotDesign | null;
+  mascotPack: string | null;
   mascotAlwaysVisible?: boolean;
   mascotBreakReminder?: boolean;
   checkUpdates: boolean;

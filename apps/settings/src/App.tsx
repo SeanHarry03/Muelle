@@ -14,7 +14,7 @@ import {
   type ExplorerIcon,
   type StartIcon,
   type GenieSpeed,
-  type MascotCharacter,
+  type ConfigMascotCharacter,
   type IslandStyle,
   type IslandPosition,
   type PlayerStyle,
@@ -106,6 +106,7 @@ import { type SectionId, SectionIcon } from "./icons";
 import { SearchSection } from "./SearchSection";
 import { UpdateBanner } from "./UpdateBanner";
 import { WallpaperGallery } from "./WallpaperGallery";
+import { HdMascotPicker } from "./HdMascotPicker";
 import { MascotMaker } from "./MascotMaker";
 import { DockQuoteRows, QuotesCard } from "./QuotesCard";
 import { WeatherSettings } from "./WeatherSettings";
@@ -518,7 +519,8 @@ export function App() {
   };
 
   /** The user's own mascot opens where it is made, also before there is one. */
-  const chooseMascot = (mascotCharacter: MascotCharacter) => {
+  const chooseMascot = (mascotCharacter: ConfigMascotCharacter) => {
+    if (mascotCharacter === "pack") return;
     setMakingMascot(mascotCharacter === "custom");
     if (mascotCharacter !== "custom" || mascotDesign)
       update({ mascotCharacter }, true);
@@ -1417,7 +1419,7 @@ export function App() {
                   />
                 </Row>
                 <SubRow label={t.mascotCharacter} stacked open={config.mascot}>
-                  <VisualChoices<MascotCharacter>
+                  <VisualChoices<ConfigMascotCharacter>
                     label={t.mascotCharacter}
                     hideLabel
                     columns={4}
@@ -1526,6 +1528,16 @@ export function App() {
                     ]}
                     onChange={chooseMascot}
                     onReselect={chooseMascot}
+                  />
+                  <HdMascotPicker
+                    language={language}
+                    active={config.mascotCharacter === "pack"}
+                    selectedPack={config.mascotPack ?? null}
+                    enabled={animations && config.mascot}
+                    onSelect={(mascotPack) => {
+                      setMakingMascot(false);
+                      update({ mascotCharacter: "pack", mascotPack }, true);
+                    }}
                   />
                   <button
                     type="button"

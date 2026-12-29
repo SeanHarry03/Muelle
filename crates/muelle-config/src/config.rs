@@ -336,6 +336,8 @@ pub struct Config {
     /// The mascot the user made with an AI, kept while another one is chosen.
     #[serde(deserialize_with = "crate::mascot_design::saved")]
     pub mascot_design: Option<MascotDesign>,
+    /// Selected HD PNG mascot sprite pack id (`"gemini"` or a folder in `mascot-packs`).
+    pub mascot_pack: Option<String>,
     /// Keep a lively companion on the visible Dock between events, visiting
     /// the menu bar now and then. On by default; does not prevent automatic
     /// hiding or animate in energy saver.
@@ -598,6 +600,10 @@ impl Config {
             .menu_bar_icon_file
             .map(|file| file.trim().to_owned())
             .filter(|file| !file.is_empty());
+        self.mascot_pack = self
+            .mascot_pack
+            .as_deref()
+            .and_then(crate::sanitize_mascot_pack_id);
         self.search = self.search.sanitized();
         self.desktop_date = self.desktop_date.sanitized();
         self.desktop_date_place = self.desktop_date_place.sanitized();
@@ -804,6 +810,7 @@ impl Default for Config {
             mascot: true,
             mascot_character: MascotCharacter::Santa,
             mascot_design: None,
+            mascot_pack: None,
             mascot_always_visible: true,
             mascot_break_reminder: false,
             check_updates: true,

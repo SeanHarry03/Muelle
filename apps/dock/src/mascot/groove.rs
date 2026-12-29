@@ -5,9 +5,10 @@
 use super::{
     Character, Gfx,
     art::{Face, cells, paint, shrink},
-    custom, sprite,
+    custom, hd, sprite, sprite_for,
 };
 use anyhow::Result;
+use muelle_config::MascotPackGrooveMode;
 use std::{cell::Cell, time::Duration};
 use windows::{
     Foundation::TimeSpan,
@@ -75,11 +76,22 @@ fn fit(character: Character) -> Fit {
             kind: Kind::Yuzu,
             ..shades(0, 9, 6, 0, 0)
         },
+        Character::Pack => {
+            if hd::is_active(character) {
+                let (_, rows) = cells(character);
+                shades(rows / 3, 4, 6, 2, 0)
+            } else {
+                fit(Character::Santa)
+            }
+        }
     }
 }
 
 /// The face it wears under the prop.
 pub(crate) fn face(character: Character) -> Face {
+    if hd::is_active(character) {
+        return hd::groove_face();
+    }
     if fit(character).kind == Kind::Yuzu {
         Face::Sleep
     } else {
@@ -339,6 +351,8 @@ pub struct Groove {
     pub root: ContainerVisual,
     /// The prop with the light across it, shown for a moment.
     shine: Option<SpriteVisual>,
+    /// Whether `root` holds a visible prop (false for HD `mode = "none"`).
+    has_prop: bool,
     /// The prop's height in the path at rest.
     rest: f32,
     cell: f32,
@@ -358,6 +372,73 @@ impl Groove {
         sprite_size: Option<(u32, u32)>,
         cell: f32,
     ) -> Result<Self> {
+        let c = &gfx.compositor;
+        let root = c.CreateContainerVisual()?;
+        if hd::is_active(character) {
+            match hd::groove_mode() {
+                MascotPackGrooveMode::None => {
+                    root.SetSize(Vector2::new(size.0, size.1))?;
+                    root.SetOffset(Vector3::new(0.0, 0.0, 0.0))?;
+                    root.SetOpacity(0.0)?;
+                    return Ok(Self {
+                        root,
+                        shine: None,
+                        has_prop: false,
+                        rest: 0.0,
+                        cell,
+                        size,
+                        character,
+                        worn: Cell::new(false),
+                    });
+                }
+                MascotPackGrooveMode::Prop => {
+                    let target = (
+                        size.0.round().max(1.0) as u32,
+                        size.1.round().max(1.0) as u32,
+                    );
+                    if let Some((base, glint)) = hd::groove_images(target) {
+                        let rest = size.1 - base.height as f32;
+                        root.SetSize(Vector2::new(base.width as f32, base.height as f32))?;
+                        root.SetOffset(Vector3::new(0.0, rest, 0.0))?;
+                        root.SetOpacity(0.0)?;
+                        root.Children()?
+                            .InsertAtTop(&sprite_for(gfx, character, &base)?)?;
+                        let shine = if let Some(glint) = glint {
+                            let shine = sprite_for(gfx, character, &glint)?;
+                            shine.SetOpacity(0.0)?;
+                            root.Children()?.InsertAtTop(&shine)?;
+                            Some(shine)
+                        } else {
+                            None
+                        };
+                        return Ok(Self {
+                            root,
+                            shine,
+                            has_prop: true,
+                            rest,
+                            cell,
+                            size,
+                            character,
+                            worn: Cell::new(false),
+                        });
+                    }
+                    root.SetSize(Vector2::new(size.0, size.1))?;
+                    root.SetOffset(Vector3::new(0.0, 0.0, 0.0))?;
+                    root.SetOpacity(0.0)?;
+                    return Ok(Self {
+                        root,
+                        shine: None,
+                        has_prop: false,
+                        rest: 0.0,
+                        cell,
+                        size,
+                        character,
+                        worn: Cell::new(false),
+                    });
+                }
+                MascotPackGrooveMode::Pixel => {}
+            }
+        }
         let (_, rows) = cells(character);
         let image = |glint| {
             let grid = prop_grid(character, glint);
@@ -369,8 +450,6 @@ impl Groove {
                 None => paint(&grid, cell as u32),
             }
         };
-        let c = &gfx.compositor;
-        let root = c.CreateContainerVisual()?;
         let base = image(false);
         let rest = size.1 - base.height as f32;
         root.SetSize(Vector2::new(base.width as f32, base.height as f32))?;
@@ -388,6 +467,7 @@ impl Groove {
         Ok(Self {
             root,
             shine,
+            has_prop: true,
             rest,
             cell,
             size,
@@ -430,27 +510,38 @@ impl Groove {
             }
             Ok(animation)
         };
-        let drop = c.CreateVector3KeyFrameAnimation()?;
-        drop.SetDuration(time)?;
-        for &(t, cells, ease) in &DROP {
-            let y = self.rest - lift_px(cells, self.cell);
-            drop.InsertKeyFrameWithEasingFunction(
-                t,
-                Vector3::new(0.0, y, 0.0),
-                &eases[ease as usize],
-            )?;
-        }
-        self.root.StartAnimation(h!("Offset"), &drop)?;
-        self.root
-            .StartAnimation(h!("Opacity"), &scalar(&FADE, &|v| v)?)?;
-        if let Some(shine) = &self.shine {
-            shine.StartAnimation(h!("Opacity"), &scalar(&stepped(&SHINE, 1.0), &|v| v)?)?;
+        if self.has_prop {
+            let drop = c.CreateVector3KeyFrameAnimation()?;
+            drop.SetDuration(time)?;
+            for &(t, cells, ease) in &DROP {
+                let y = self.rest - lift_px(cells, self.cell);
+                drop.InsertKeyFrameWithEasingFunction(
+                    t,
+                    Vector3::new(0.0, y, 0.0),
+                    &eases[ease as usize],
+                )?;
+            }
+            self.root.StartAnimation(h!("Offset"), &drop)?;
+            self.root
+                .StartAnimation(h!("Opacity"), &scalar(&FADE, &|v| v)?)?;
+            if let Some(shine) = &self.shine {
+                shine.StartAnimation(h!("Opacity"), &scalar(&stepped(&SHINE, 1.0), &|v| v)?)?;
+            }
         }
         // Its face changes as the prop lands, and back as it leaves.
         neutral.StartAnimation(h!("Opacity"), &scalar(&stepped(&[WORN], 0.0), &|v| v)?)?;
         face.StartAnimation(h!("Opacity"), &scalar(&stepped(&[WORN], 1.0), &|v| v)?)?;
         path.SetCenterPoint(Vector3::new(self.size.0 / 2.0, self.size.1, 0.0))?;
-        let nod = scalar(&nod(fit(self.character).kind), &|v| v)?;
+        let kind = if hd::is_active(self.character) {
+            if hd::groove_sways() {
+                Kind::Yuzu
+            } else {
+                Kind::Shades
+            }
+        } else {
+            fit(self.character).kind
+        };
+        let nod = scalar(&nod(kind), &|v| v)?;
         path.StartAnimation(h!("RotationAngleInDegrees"), &nod)?;
         self.worn.set(true);
         Ok(())
@@ -537,7 +628,7 @@ mod tests {
                 Character::Mochi => (6..9, [6..10, 13..18]),
                 Character::Santa => (11..14, [7..11, 13..17]),
                 Character::Girl => (12..15, [10..14, 16..20]),
-                Character::Capybara | Character::Custom => return None,
+                Character::Capybara | Character::Custom | Character::Pack => return None,
             })
         };
         for character in CHARACTERS {

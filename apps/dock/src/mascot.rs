@@ -35,6 +35,8 @@ mod fox;
 mod girl;
 #[path = "mascot/groove.rs"]
 pub(crate) mod groove;
+#[path = "mascot/hd.rs"]
+pub(crate) mod hd;
 #[path = "mascot/mochi.rs"]
 mod mochi;
 #[path = "mascot/placement.rs"]
@@ -133,7 +135,7 @@ impl Mascot {
             crab,
             crab_top,
             cell,
-            ..
+            sprite: sprite_size,
         } = placement::Geometry::new(character, place, scale);
         let script = Script::new(act, turn.width, crab.0);
 
@@ -146,7 +148,7 @@ impl Mascot {
                     .CreateDesktopWindowTarget(hwnd, true)?
             };
             let (root, reaction, poke_heart) =
-                choreograph(gfx, character, &script, crab, crab_top, cell)?;
+                choreograph(gfx, character, &script, crab, crab_top, cell, sprite_size)?;
             if let Some(matrix) = turn.matrix() {
                 root.SetTransformMatrix(matrix)?;
             }
@@ -253,6 +255,7 @@ fn choreograph(
     crab: (f32, f32),
     crab_top: f32,
     cell: f32,
+    sprite_size: Option<(u32, u32)>,
 ) -> Result<(ContainerVisual, ContainerVisual, SpriteVisual)> {
     let c = &gfx.compositor;
     let seconds = script.seconds;
@@ -264,7 +267,7 @@ fn choreograph(
     let out: CompositionEasingFunction = c
         .CreateCubicBezierEasingFunction(Vector2::new(0.2, 0.9), Vector2::new(0.3, 1.0))?
         .cast()?;
-    let cell_px = cell as u32;
+    let cell_px = cell.round().max(1.0) as u32;
 
     let root = c.CreateContainerVisual()?;
     root.SetRelativeSizeAdjustment(Vector2::new(1.0, 1.0))?;
@@ -356,7 +359,11 @@ fn choreograph(
     hop.Children()?.InsertAtTop(&reaction)?;
     let poses_layer = reaction.Children()?;
     for pose in &poses {
-        let sprite = sprite(gfx, &pose_image(character, pose.0, pose.1, cell_px))?;
+        let image = match sprite_size {
+            Some(size) => pose_image_sized(character, pose.0, pose.1, size),
+            None => pose_image(character, pose.0, pose.1, cell_px),
+        };
+        let sprite = sprite_for(gfx, character, &image)?;
         poses_layer.InsertAtTop(&sprite)?;
         let shown = c.CreateScalarKeyFrameAnimation()?;
         shown.SetDuration(duration)?;
@@ -467,13 +474,53 @@ pub fn portrait(character: Character) -> IconImage {
     pose_image(character, Face::Happy, false, 1)
 }
 
+/// `true` when `character` renders from an active HD PNG mascot pack.
+pub(crate) fn is_hd(character: Character) -> bool {
+    hd::is_active(character)
+}
+
+/// Postcard cell box `(width, height)` for an active HD mascot pack.
+pub(crate) fn portrait_cells(character: Character) -> Option<(f32, f32)> {
+    hd::is_active(character).then(hd::portrait_cells).flatten()
+}
+
+/// Renders an active HD mascot pack's portrait at `size` pixels for postcards.
+pub(crate) fn portrait_hd(character: Character, size: (u32, u32)) -> Option<IconImage> {
+    hd::is_active(character)
+        .then(|| hd::portrait_image(size))
+        .flatten()
+}
+
 fn sprite(gfx: &Gfx, image: &IconImage) -> Result<SpriteVisual> {
+    sprite_with_mode(
+        gfx,
+        image,
+        windows::UI::Composition::CompositionBitmapInterpolationMode::NearestNeighbor,
+    )
+}
+
+pub(super) fn sprite_for(
+    gfx: &Gfx,
+    character: Character,
+    image: &IconImage,
+) -> Result<SpriteVisual> {
+    let mode = if hd::is_active(character) {
+        windows::UI::Composition::CompositionBitmapInterpolationMode::Linear
+    } else {
+        windows::UI::Composition::CompositionBitmapInterpolationMode::NearestNeighbor
+    };
+    sprite_with_mode(gfx, image, mode)
+}
+
+fn sprite_with_mode(
+    gfx: &Gfx,
+    image: &IconImage,
+    mode: windows::UI::Composition::CompositionBitmapInterpolationMode,
+) -> Result<SpriteVisual> {
     let c = &gfx.compositor;
     let brush = c.CreateSurfaceBrushWithSurface(&gfx.image_surface(image)?)?;
     brush.SetStretch(CompositionStretch::None)?;
-    brush.SetBitmapInterpolationMode(
-        windows::UI::Composition::CompositionBitmapInterpolationMode::NearestNeighbor,
-    )?;
+    brush.SetBitmapInterpolationMode(mode)?;
     let sprite = c.CreateSpriteVisual()?;
     sprite.SetBrush(&brush)?;
     sprite.SetSize(Vector2::new(image.width as f32, image.height as f32))?;

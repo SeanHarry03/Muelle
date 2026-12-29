@@ -9,6 +9,7 @@ use super::{
     custom,
     fox::FOX,
     girl::GIRL,
+    hd,
     mochi::MOCHI,
     santa,
 };
@@ -207,8 +208,8 @@ pub(super) fn pet(character: Character) -> Option<&'static Pet> {
         Character::Capybara => Some(&CAPYBARA),
         Character::Mochi => Some(&MOCHI),
         Character::Girl => Some(&GIRL),
-        // The user's own, only while it has no design.
-        Character::Santa | Character::Custom => Some(&santa::SANTA),
+        // The user's own, or an HD pack, while none is loaded.
+        Character::Santa | Character::Custom | Character::Pack => Some(&santa::SANTA),
     }
 }
 
@@ -221,6 +222,11 @@ fn own<T>(character: Character, read: impl FnOnce(&MascotDesign) -> T) -> Option
 
 /// The mascot's size, in cells: columns and rows.
 pub(super) fn cells(character: Character) -> (usize, usize) {
+    if hd::is_active(character)
+        && let Some(grid) = hd::cells()
+    {
+        return grid;
+    }
     if let Some(grid) = own(character, |design| (MASCOT_COLUMNS, design.rows())) {
         return grid;
     }
@@ -231,6 +237,13 @@ pub(super) fn cells(character: Character) -> (usize, usize) {
 
 /// `character` with `face`, standing or mid-step, `cell` pixels a cell.
 pub(super) fn pose_image(character: Character, face: Face, step: bool, cell: u32) -> IconImage {
+    if hd::is_active(character) {
+        let (cols, rows) = cells(character);
+        let target = ((cols as u32 * cell).max(1), (rows as u32 * cell).max(1));
+        if let Some(image) = hd::pose_image(face, step, target, false) {
+            return image;
+        }
+    }
     if let Some(grid) = own(character, |design| design.grid(face, step)) {
         return paint(&grid, cell);
     }
@@ -242,6 +255,13 @@ pub(super) fn pose_image(character: Character, face: Face, step: bool, cell: u32
 
 /// Exercise faces use bare bodies: the lifting rig supplies both arms and hands.
 pub(crate) fn workout_image(character: Character, face: Face, cell: u32) -> IconImage {
+    if hd::is_active(character) {
+        let (cols, rows) = cells(character);
+        let target = ((cols as u32 * cell).max(1), (rows as u32 * cell).max(1));
+        if let Some(image) = hd::workout_image(face, target) {
+            return image;
+        }
+    }
     if let Some(grid) = own(character, |design| design.grid(face, false)) {
         return paint(&grid, cell);
     }
@@ -436,13 +456,29 @@ pub(super) fn shrink(image: &IconImage, width: u32, height: u32) -> IconImage {
     }
 }
 
-/// `character`'s pose drawn at exactly `width` x `height` (the menu bar).
+/// `character`'s pose drawn at exactly `width` x `height` (menu bar or HD pack).
+pub(super) fn pose_image_for(
+    character: Character,
+    face: Face,
+    step: bool,
+    size: (u32, u32),
+    on_bar: bool,
+) -> IconImage {
+    if hd::is_active(character)
+        && let Some(image) = hd::pose_image(face, step, size, on_bar)
+    {
+        return image;
+    }
+    // Large enough that the reduction has detail to average.
+    shrink(&pose_image(character, face, step, 8), size.0, size.1)
+}
+
+/// `character`'s pose drawn at exactly `width` x `height`.
 pub(super) fn pose_image_sized(
     character: Character,
     face: Face,
     step: bool,
     size: (u32, u32),
 ) -> IconImage {
-    // Large enough that the reduction has detail to average.
-    shrink(&pose_image(character, face, step, 8), size.0, size.1)
+    pose_image_for(character, face, step, size, false)
 }

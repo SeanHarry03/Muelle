@@ -272,6 +272,12 @@ impl App {
                 self.suspend_companion();
             }
         }
+        if config.mascot_pack != self.config.mascot_pack {
+            crate::mascot::hd::set(config.mascot_pack.as_deref());
+            if config.mascot_character == muelle_config::MascotCharacter::Pack {
+                self.suspend_companion();
+            }
+        }
         // The dock and the menu bar key their looks on it: `refresh` redraws both.
         crate::appearance::set(config.appearance);
         crate::appearance::set_menu_bar(config.menu_bar_appearance);

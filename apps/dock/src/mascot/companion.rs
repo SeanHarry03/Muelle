@@ -9,12 +9,12 @@
 
 use super::{
     Character, Face, Gfx, Place,
-    art::{MAIL_WIDTH, cells, mail_image},
+    art::{MAIL_WIDTH, cells, mail_image, pose_image_for},
     create_window,
     desk::{self, Desk},
     groove::{self, Groove},
     placement::{Geometry, Turn},
-    pose_image, pose_image_sized, sprite,
+    pose_image, sprite, sprite_for,
     workout::{self, Workout},
 };
 use anyhow::Result;
@@ -424,10 +424,10 @@ impl Companion {
             path.SetOffset(Vector3::new(home, crab_top, 0.0))?;
             let pose = |face, walking, visible| -> Result<SpriteVisual> {
                 let image = match size {
-                    Some(size) => pose_image_sized(character, face, walking, size),
+                    Some(size) => pose_image_for(character, face, walking, size, on_bar),
                     None => pose_image(character, face, walking, cell as u32),
                 };
-                let pose = sprite(gfx, &image)?;
+                let pose = sprite_for(gfx, character, &image)?;
                 pose.SetOpacity(if visible { 1.0 } else { 0.0 })?;
                 path.Children()?.InsertAtTop(&pose)?;
                 Ok(pose)
